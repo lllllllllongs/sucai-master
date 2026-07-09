@@ -1,0 +1,178 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>emotion-scout | 分析进程</title>
+<style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#f0f2f5;color:#333;min-height:100vh}
+    .header{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;padding:18px 28px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 8px rgba(102,126,234,0.25)}
+    .header h1{font-size:20px;font-weight:700;letter-spacing:-0.3px}
+    .header h1 span{opacity:0.7;font-weight:400;margin-left:6px;font-size:14px}
+    .stats{display:flex;gap:12px;font-size:12px;flex-wrap:wrap}
+    .stats .stat{background:rgba(255,255,255,0.18);padding:5px 14px;border-radius:20px;display:flex;align-items:center;gap:4px;backdrop-filter:blur(4px);transition:background .2s}
+    .stats .stat:hover{background:rgba(255,255,255,0.28)}
+    .stat .val{font-weight:700;margin-left:2px}
+    .nav{display:flex;background:#fff;border-bottom:1px solid #e8e8e8;padding:0 28px;box-shadow:0 1px 3px rgba(0,0,0,0.04)}
+    .nav a{padding:12px 20px;text-decoration:none;color:#888;font-size:13px;font-weight:500;border-bottom:2px solid transparent;transition:all .15s}
+    .nav a:hover{color:#667eea;border-bottom-color:#d0d5f7}
+    .nav a.active{color:#667eea;border-bottom-color:#667eea;font-weight:600}
+    .nav a.accent{margin-left:auto;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff!important;border-radius:6px 6px 0 0;padding:12px 16px;border-bottom:none}
+    .nav a.accent:hover{opacity:0.9;border-bottom:none}
+    .nav a.accent.active{opacity:1;box-shadow:0 -2px 8px rgba(102,126,234,0.3)}
+    .container{max-width:1100px;margin:0 auto;padding:24px 28px}
+    .btn{padding:7px 16px;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;transition:all .15s;display:inline-flex;align-items:center;gap:4px}
+    .btn:active{transform:scale(0.97)}
+    .btn-primary{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;box-shadow:0 2px 6px rgba(102,126,234,0.3)}
+    .btn-primary:hover{box-shadow:0 4px 12px rgba(102,126,234,0.4);transform:translateY(-1px)}
+    .btn-outline{background:#fff;color:#667eea;border:1.5px solid #d0d5f7}
+    .btn-outline:hover{background:#f5f6ff;border-color:#667eea}
+    .btn-ghost{background:transparent;color:#999;border:1.5px solid #e8e8e8}
+    .btn-ghost:hover{color:#667eea;border-color:#d0d5f7}
+    .btn-sm{padding:5px 12px;font-size:11px;border-radius:6px}
+    .btn-xs{padding:3px 10px;font-size:10px;border-radius:5px}
+    .btn-accent{background:linear-gradient(135deg,#e94560,#c23152);color:#fff;box-shadow:0 2px 6px rgba(233,69,96,0.3)}
+    .btn-accent:hover{box-shadow:0 4px 12px rgba(233,69,96,0.4)}
+    .toolbar{display:flex;gap:10px;align-items:center;padding:14px 0;flex-wrap:wrap}
+    .toolbar .sep{color:#ddd;margin:0 4px}
+    .toolbar .platform-btn{padding:7px 16px;border:1.5px solid #e0e0e0;border-radius:8px;background:#fff;cursor:pointer;font-size:12px;font-weight:600;transition:all .15s;display:inline-flex;align-items:center;gap:5px;color:#555}
+    .toolbar .platform-btn:hover{border-color:#667eea;color:#667eea;background:#f8f9ff}
+    .toolbar .platform-btn.running{border-color:#e94560;color:#e94560;background:#fff5f5;animation:pulse 1.5s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.7}}
+    .toolbar .platform-btn .dot{width:7px;height:7px;border-radius:50%;background:#ccc;display:inline-block}
+    .toolbar .platform-btn.running .dot{background:#e94560}
+    .toolbar .spacer{flex:1}
+    .toolbar .status{font-size:11px;color:#aaa}
+    .toolbar .status.live{color:#4caf50;font-weight:600}
+    .terminal{background:#fafbfc;border:1.5px solid #e8e8e8;border-radius:10px;padding:16px 20px;height:calc(100vh - 280px);min-height:400px;overflow-y:auto;font-family:"SF Mono","Consolas","Courier New",monospace;font-size:12px;line-height:1.7;white-space:pre-wrap;word-break:break-all}
+    .terminal .log-line{padding:1px 0;display:flex}
+    .terminal .log-line .ts{color:#bbb;margin-right:8px;flex-shrink:0;min-width:52px}
+    .terminal .log-line .msg{flex:1}
+    .terminal .log-line.collected .msg{color:#4caf50}
+    .terminal .log-line.analyze .msg{color:#7c3aed}
+    .terminal .log-line.warn .msg{color:#d97706}
+    .terminal .log-line.error .msg{color:#dc2626}
+    .terminal .log-line.info .msg{color:#2563eb}
+    .terminal .log-line.keep .msg{color:#059669;font-weight:600}
+    .terminal .log-line.fringe .msg{color:#d97706}
+    .terminal .log-line.drop .msg{color:#9ca3af}
+    .terminal .log-line.header .msg{color:#667eea;font-weight:700}
+    .terminal .log-line.sep .msg{color:#e5e7eb}
+    .terminal::-webkit-scrollbar{width:5px}
+    .terminal::-webkit-scrollbar-track{background:transparent}
+    .terminal::-webkit-scrollbar-thumb{background:#ddd;border-radius:3px}
+    .terminal .empty-state{text-align:center;padding:60px 20px;color:#ccc}
+    .terminal .empty-state .big{font-size:36px;margin-bottom:12px;opacity:0.4}
+    .toast{position:fixed;bottom:24px;right:24px;background:#333;color:#fff;padding:12px 22px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .3s;z-index:999}
+    .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>emotion-scout<span>分析进程</span></h1>
+  <div class="stats">
+    <div class="stat">采集<span class="val">{{ stats.raw_total }}</span></div>
+    <div class="stat">候选<span class="val">{{ stats.candidates_total }}</span></div>
+    <div class="stat">待审<span class="val">{{ stats.pending_count|default(0) }}</span></div>
+    <div class="stat">收录<span class="val">{{ stats.curated_total }}</span></div>
+  </div>
+</div>
+<div class="nav">
+  <a href="/" class="{{ 'active' if tab == 'pending' else '' }}">待审列表</a>
+  <a href="/curated" class="{{ 'active' if tab == 'curated' else '' }}">已收录</a>
+  <a href="/settings" class="{{ 'active' if tab == 'settings' else '' }}">采集配置</a>
+  <a href="/process" class="active accent">分析进程</a>
+</div>
+<div class="container">
+  <div class="toolbar">
+    <span style="font-size:13px;font-weight:600;color:#444;">触发采集</span>
+    <button class="platform-btn" onclick="triggerCollect('weibo')" id="btn-weibo"><span class="dot"></span>微博</button>
+    <button class="platform-btn" onclick="triggerCollect('zhihu')" id="btn-zhihu"><span class="dot"></span>知乎</button>
+    <button class="platform-btn" onclick="triggerCollect('bilibili')" id="btn-bilibili"><span class="dot"></span>B站</button>
+    <button class="platform-btn" onclick="triggerCollect('hupu')" id="btn-hupu"><span class="dot"></span>虎扑</button>
+    <button class="platform-btn" onclick="triggerCollect('cctv_news')" id="btn-cctv_news"><span class="dot"></span>央视新闻</button>
+    <button class="platform-btn" onclick="triggerCollect('cctv_people')" id="btn-cctv_people"><span class="dot"></span>央视人物</button>
+    <span class="sep">|</span>
+    <button class="btn btn-accent btn-sm" onclick="triggerCollect('all')">全部采集</button>
+    <span class="spacer"></span>
+    <button class="btn btn-ghost btn-xs" onclick="clearLogs()">清空</button>
+    <button class="btn btn-outline btn-xs" id="btn-auto" onclick="toggleAuto()">自动滚动: ON</button>
+    <span class="status" id="status">连接中...</span>
+  </div>
+  <div class="terminal" id="terminal">
+    <div class="empty-state" id="empty">
+      <div class="big">&#9776;</div>
+      <p>点击上方平台按钮开始采集</p>
+      <p style="font-size:11px;color:#ddd;margin-top:6px;">采集和分析日志将实时显示在这里</p>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+{% raw %}<script>
+var autoScroll=true;
+var running={};
+function toggleAuto(){autoScroll=!autoScroll;document.getElementById('btn-auto').textContent='自动滚动: '+(autoScroll?'ON':'OFF')}
+function clearLogs(){document.getElementById('terminal').innerHTML='<div class="empty-state" id="empty"><div class="big">&#9776;</div><p>点击上方平台按钮开始采集</p></div>'}
+function scrollBot(){if(autoScroll)requestAnimationFrame(function(){var t=document.getElementById('terminal');t.scrollTop=t.scrollHeight})}
+function classify(t){
+  if(!t)return'';
+  if(t.indexOf('[+]')>=0)return'collected';
+  if(t.indexOf('KEEP')>=0||t.indexOf('[v]')>=0)return'keep';
+  if(t.indexOf('FRINGE')>=0||t.indexOf('[~]')>=0)return'fringe';
+  if(t.indexOf('DROP')>=0||t.indexOf('[x]')>=0)return'drop';
+  if(t.indexOf('[ANALYZE]')>=0||t.indexOf('DeepSeek')>=0)return'analyze';
+  if(t.indexOf('[WARN]')>=0)return'warn';
+  if(t.indexOf('[ERR]')>=0)return'error';
+  if(t.indexOf('[INFO]')>=0||t.indexOf('[OK]')>=0)return'info';
+  if(t.indexOf('---')>=0||t.indexOf('===')>=0)return'sep';
+  if(t.indexOf('  [')===0&&t.indexOf(']')>=0)return'header';
+  return'';
+}
+function appendLog(ts,text){
+  var e=document.getElementById('empty');if(e)e.remove();
+  var cls=classify(text);
+  var d=document.createElement('div');d.className='log-line'+(cls?' '+cls:'');
+  d.innerHTML='<span class="ts">'+(ts||'')+'</span><span class="msg">'+esc(text)+'</span>';
+  document.getElementById('terminal').appendChild(d);
+  scrollBot();
+  while(document.getElementById('terminal').children.length>600)document.getElementById('terminal').removeChild(document.getElementById('terminal').firstChild);
+}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+async function triggerCollect(p){
+  var btn=document.getElementById('btn-'+(p==='all'?'weibo':p));
+  if(running[p])return;
+  running[p]=true;
+  if(btn)btn.classList.add('running');
+  document.getElementById('status').textContent=p+' 采集中...';
+  document.getElementById('status').className='status live';
+  try{
+    var fd=new FormData();fd.append('platform',p);
+    await fetch('/api/run/'+p,{method:'POST',body:fd});
+  }catch(e){}
+  running[p]=false;
+  if(btn)btn.classList.remove('running');
+  document.getElementById('status').textContent='等待中';
+  document.getElementById('status').className='status';
+  try{
+    var r=await fetch('/api/stats');var s=await r.json();
+    var h=document.querySelector('.header .stats');
+    if(h)h.innerHTML='<div class="stat">采集<span class="val">'+s.raw_total+'</span></div><div class="stat">候选<span class="val">'+s.candidates_total+'</span></div><div class="stat">待审<span class="val">'+s.pending_count+'</span></div><div class="stat">收录<span class="val">'+s.curated_total+'</span></div>';
+  }catch(e){}
+}
+var es=null;
+function connect(){
+  if(es)es.close();
+  es=new EventSource('/api/log/stream');
+  es.onopen=function(){document.getElementById('status').textContent='实时连接';document.getElementById('status').className='status live'};
+  es.onmessage=function(e){
+    try{var d=JSON.parse(e.data);if(d.text==='__ping__')return;if(d.text&&d.text.trim())appendLog(d.ts||'',d.text)}catch(err){}
+  };
+  es.onerror=function(){document.getElementById('status').textContent='重连中...';document.getElementById('status').className='status';es.close();setTimeout(connect,3000)}
+}
+connect();
+function showToast(m){var t=document.getElementById('toast');t.textContent=m;t.className='toast show';setTimeout(function(){t.className='toast'},2500)}
+
+</script>{% endraw %}
+</body>
+</html>

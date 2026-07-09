@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>emotion-scout | 素材审阅</title>
+<style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#f0f2f5;color:#333;min-height:100vh}
+    .header{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;padding:18px 28px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 8px rgba(102,126,234,0.25)}
+    .header h1{font-size:20px;font-weight:700;letter-spacing:-0.3px}
+    .header h1 span{opacity:0.7;font-weight:400;margin-left:6px;font-size:14px}
+    .stats{display:flex;gap:12px;font-size:12px;flex-wrap:wrap}
+    .stats .stat{background:rgba(255,255,255,0.18);padding:5px 14px;border-radius:20px;display:flex;align-items:center;gap:4px;backdrop-filter:blur(4px);transition:background .2s}
+    .stats .stat:hover{background:rgba(255,255,255,0.28)}
+    .stat .val{font-weight:700;margin-left:2px}
+    .stat.highlight{background:rgba(255,255,255,0.3);animation:pulse 2s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.7}}
+    .nav{display:flex;background:#fff;border-bottom:1px solid #e8e8e8;padding:0 28px;box-shadow:0 1px 3px rgba(0,0,0,0.04)}
+    .nav a{padding:12px 20px;text-decoration:none;color:#888;font-size:13px;font-weight:500;border-bottom:2px solid transparent;transition:all .15s}
+    .nav a:hover{color:#667eea;border-bottom-color:#d0d5f7}
+    .nav a.active{color:#667eea;border-bottom-color:#667eea;font-weight:600}
+    .nav a.accent{margin-left:auto;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff!important;border-radius:6px 6px 0 0;padding:12px 16px;border-bottom:none}
+    .nav a.accent:hover{opacity:0.9;border-bottom:none}
+    .nav a.accent.active{opacity:1;box-shadow:0 -2px 8px rgba(102,126,234,0.3)}
+    .container{max-width:1100px;margin:0 auto;padding:24px 28px}
+    .card{background:#fff;border-radius:12px;padding:20px 24px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,0.06);transition:box-shadow .2s,transform .15s;border:1px solid #f0f0f0}
+    .card:hover{box-shadow:0 4px 16px rgba(0,0,0,0.1);transform:translateY(-1px)}
+    .card h3{font-size:15px;margin-bottom:8px;color:#222;line-height:1.4;font-weight:600}
+    .card .meta{font-size:11px;color:#999;margin-bottom:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+    .card .meta .tag{background:#eef0ff;color:#667eea;padding:2px 8px;border-radius:4px;font-weight:500}
+    .card .meta .score{font-weight:700;font-size:12px}
+    .card .meta .score.high{color:#4caf50}
+    .card .meta .score.mid{color:#ff9800}
+    .card .content{font-size:13px;color:#666;line-height:1.7;max-height:100px;overflow:hidden;position:relative}
+    .card .content::after{content:'';position:absolute;bottom:0;left:0;right:0;height:30px;background:linear-gradient(transparent,#fff)}
+    .card .actions{margin-top:12px;display:flex;gap:8px;align-items:center}
+    .btn{padding:7px 16px;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;transition:all .15s;display:inline-flex;align-items:center;gap:4px}
+    .btn:active{transform:scale(0.97)}
+    .btn-primary{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;box-shadow:0 2px 6px rgba(102,126,234,0.3)}
+    .btn-primary:hover{box-shadow:0 4px 12px rgba(102,126,234,0.4);transform:translateY(-1px)}
+    .btn-outline{background:#fff;color:#667eea;border:1.5px solid #d0d5f7}
+    .btn-outline:hover{background:#f5f6ff;border-color:#667eea}
+    .btn-ghost{background:transparent;color:#999;border:1.5px solid #e8e8e8}
+    .btn-ghost:hover{color:#667eea;border-color:#d0d5f7}
+    .btn-sm{padding:5px 12px;font-size:11px;border-radius:6px}
+    .btn-xs{padding:3px 10px;font-size:10px;border-radius:5px}
+    .btn-accent{background:linear-gradient(135deg,#e94560,#c23152);color:#fff;box-shadow:0 2px 6px rgba(233,69,96,0.3)}
+    .btn-accent:hover{box-shadow:0 4px 12px rgba(233,69,96,0.4)}
+    .tag-input{padding:6px 10px;border:1.5px solid #e0e0e0;border-radius:6px;font-size:12px;width:160px;transition:border .2s}
+    .tag-input:focus{outline:none;border-color:#667eea;box-shadow:0 0 0 2px rgba(102,126,234,0.1)}
+    .empty{text-align:center;padding:80px 20px;color:#bbb}
+    .empty p{font-size:14px;margin-top:8px}
+    .toast{position:fixed;bottom:24px;right:24px;background:#333;color:#fff;padding:12px 22px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .3s;z-index:999;box-shadow:0 4px 16px rgba(0,0,0,0.2)}
+    .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="header"><h1>emotion-scout<span>情感素材库</span></h1><div class="stats"><div class="stat">采集<span class="val">{{ stats.raw_total }}</span></div><div class="stat">候选<span class="val">{{ stats.candidates_total }}</span></div><div class="stat highlight">待审<span class="val">{{ stats.pending_count|default(0) }}</span></div><div class="stat">收录<span class="val">{{ stats.curated_total }}</span></div></div></div>
+<div class="nav"><a href="/" class="{{ 'active' if tab == 'pending' else '' }}">待审列表</a><a href="/curated" class="{{ 'active' if tab == 'curated' else '' }}">已收录</a><a href="/settings" class="{{ 'active' if tab == 'settings' else '' }}">采集配置</a><a href="/process" class="{{ 'active' if tab == 'process' else '' }} accent">分析进程</a></div>
+<div class="container">
+{% if not candidates %}
+<div class="empty">
+  <p>{{ '还没有收录素材，去<a href="/" style="color:#667eea;">待审列表</a>看看吧' if tab == 'curated' else '暂无待审素材' }}</p>
+  <p style="font-size:12px;color:#ccc;">{{ '采集完成后 AI 会自动评分并推送到这里' if tab == 'pending' else '' }}</p>
+</div>
+{% endif %}
+{% for c in candidates %}
+<div class="card" id="card-{{ c.id }}">
+  <h3>{{ c.title[:120] }}</h3>
+  <div class="meta">
+    <span class="tag">{{ c.platform }}</span>
+    {% if c.total_score %}
+    <span class="score {{ 'high' if c.total_score >= 18 else 'mid' if c.total_score >= 12 else '' }}">{{ c.total_score }}分</span>
+    {% if c.emotion_tag %}<span style="color:#888;">{{ c.emotion_tag }}</span>{% endif %}
+    {% endif %}
+    {% if c.author %}<span style="color:#aaa;">@{{ c.author }}</span>{% endif %}
+    {% if c.curated_tags %}<span style="color:#aaa;">标签: {{ c.curated_tags }}</span>{% endif %}
+  </div>
+  <div class="content">{{ c.content[:300] }}</div>
+  <div class="actions">
+    {% if tab == 'pending' %}
+    <input class="tag-input" id="tags-{{ c.id }}" placeholder="标签(逗号分隔)">
+    <button class="btn btn-primary" onclick="curate({{ c.id }})">收录</button>
+    <button class="btn btn-ghost" onclick="skipItem({{ c.id }})">跳过</button>
+    {% elif tab == 'curated' %}
+    <button class="btn btn-outline" onclick="uncurate({{ c.id }})">取消收录</button>
+    {% endif %}
+    {% if c.url %}<a href="{{ c.url }}" target="_blank" class="btn btn-ghost" style="text-decoration:none;">&#128279; 原文</a>{% endif %}
+  </div>
+</div>
+{% endfor %}
+{% if tab == 'curated' and candidates %}
+<div style="text-align:center;padding:12px;">
+  <a href="/api/export" class="btn btn-primary">&#128229; 导出 Markdown</a>
+</div>
+{% endif %}
+</div>
+<div class="toast" id="toast"></div>
+<script>
+let pending = {{ stats.pending_count|default(0) }};
+{% raw %}
+async function curate(cid) {
+  const tags=document.getElementById('tags-'+cid).value;
+  const fd=new FormData();fd.append('tags',tags);fd.append('notes','');
+  await fetch('/api/curate/'+cid,{method:'POST',body:fd});
+  document.getElementById('card-'+cid).remove();pending--;updateCounter();
+  showToast('已收录');
+}
+async function uncurate(cid){
+  await fetch('/api/uncurate/'+cid,{method:'POST'});location.reload();
+}
+async function skipItem(cid){
+  await fetch('/api/skip/'+cid,{method:'POST'});
+  document.getElementById('card-'+cid).remove();pending--;updateCounter();
+  showToast('已跳过');
+}
+function updateCounter(){
+  const v=document.querySelector('.stat.highlight .val');
+  if(v)v.textContent=pending;
+}
+function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.className='toast show';setTimeout(function(){t.className='toast'},2000)}
+{% endraw %}
+</script>
+</body>
+</html>

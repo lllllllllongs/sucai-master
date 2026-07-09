@@ -1,0 +1,160 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>emotion-scout | 采集配置</title>
+<style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:#f0f2f5;color:#333;min-height:100vh}
+    .header{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;padding:18px 28px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 2px 8px rgba(102,126,234,0.25)}
+    .header h1{font-size:20px;font-weight:700;letter-spacing:-0.3px}
+    .header h1 span{opacity:0.7;font-weight:400;margin-left:6px;font-size:14px}
+    .stats{display:flex;gap:12px;font-size:12px;flex-wrap:wrap}
+    .stats .stat{background:rgba(255,255,255,0.18);padding:5px 14px;border-radius:20px;display:flex;align-items:center;gap:4px;backdrop-filter:blur(4px);transition:background .2s}
+    .stats .stat:hover{background:rgba(255,255,255,0.28)}
+    .stat .val{font-weight:700;margin-left:2px}
+    .stat.highlight{background:rgba(255,255,255,0.3);animation:pulse 2s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.7}}
+    .nav{display:flex;background:#fff;border-bottom:1px solid #e8e8e8;padding:0 28px;box-shadow:0 1px 3px rgba(0,0,0,0.04)}
+    .nav a{padding:12px 20px;text-decoration:none;color:#888;font-size:13px;font-weight:500;border-bottom:2px solid transparent;transition:all .15s}
+    .nav a:hover{color:#667eea;border-bottom-color:#d0d5f7}
+    .nav a.active{color:#667eea;border-bottom-color:#667eea;font-weight:600}
+    .nav a.accent{margin-left:auto;background:linear-gradient(135deg,#667eea,#764ba2);color:#fff!important;border-radius:6px 6px 0 0;padding:12px 16px;border-bottom:none}
+    .nav a.accent:hover{opacity:0.9;border-bottom:none}
+    .nav a.accent.active{opacity:1;box-shadow:0 -2px 8px rgba(102,126,234,0.3)}
+    .container{max-width:1100px;margin:0 auto;padding:24px 28px}
+    .btn{padding:7px 16px;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600;transition:all .15s;display:inline-flex;align-items:center;gap:4px}
+    .btn:active{transform:scale(0.97)}
+    .btn-primary{background:linear-gradient(135deg,#667eea,#764ba2);color:#fff;box-shadow:0 2px 6px rgba(102,126,234,0.3)}
+    .btn-primary:hover{box-shadow:0 4px 12px rgba(102,126,234,0.4);transform:translateY(-1px)}
+    .btn-outline{background:#fff;color:#667eea;border:1.5px solid #d0d5f7}
+    .btn-outline:hover{background:#f5f6ff;border-color:#667eea}
+    .btn-ghost{background:transparent;color:#999;border:1.5px solid #e8e8e8}
+    .btn-ghost:hover{color:#667eea;border-color:#d0d5f7}
+    .btn-sm{padding:5px 12px;font-size:11px;border-radius:6px}
+    .btn-xs{padding:3px 10px;font-size:10px;border-radius:5px}
+    .btn-accent{background:linear-gradient(135deg,#e94560,#c23152);color:#fff;box-shadow:0 2px 6px rgba(233,69,96,0.3)}
+    .btn-accent:hover{box-shadow:0 4px 12px rgba(233,69,96,0.4)}
+
+    .section{background:#fff;border-radius:12px;padding:20px 24px;margin-bottom:14px;box-shadow:0 1px 4px rgba(0,0,0,0.06);border:1px solid #f0f0f0}
+    .section h2{font-size:15px;margin-bottom:14px;color:#444;padding-bottom:10px;border-bottom:1.5px solid #f0f0f0;font-weight:600;display:flex;align-items:center;gap:6px}
+    .form-group{margin-bottom:12px}
+    .form-group label{display:block;font-size:12px;font-weight:600;color:#555;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.5px}
+    .form-group textarea{width:100%;padding:8px 10px;border:1.5px solid #e0e0e0;border-radius:8px;font-size:11px;font-family:"SF Mono","Consolas",monospace;resize:vertical;transition:border .2s;line-height:1.5}
+    .form-group textarea:focus{outline:none;border-color:#667eea;box-shadow:0 0 0 2px rgba(102,126,234,0.1)}
+    .form-group textarea.cookie{height:48px}
+    .cookie-row{display:flex;gap:8px;align-items:flex-start}
+    .cookie-row textarea{flex:1}
+    .cookie-row .btn{flex-shrink:0;margin-top:18px}
+    .entry-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f5f5f5;flex-wrap:wrap;font-size:12px}
+    .entry-row:last-child{border-bottom:none}
+    .entry-label{font-weight:600;min-width:70px;color:#444}
+    .entry-label .desc{font-weight:400;color:#aaa;font-size:11px;margin-left:4px}
+    .toggle{position:relative;width:36px;height:20px;display:inline-block;flex-shrink:0}
+    .toggle input{opacity:0;width:0;height:0}
+    .toggle .slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:#ccc;border-radius:20px;transition:.2s}
+    .toggle input:checked+.slider{background:#667eea}
+    .toggle .slider:before{content:"";position:absolute;height:14px;width:14px;left:3px;bottom:3px;background:#fff;border-radius:50%;transition:.2s}
+    .toggle input:checked+.slider:before{transform:translateX(16px)}
+    input[type=number]{width:50px;padding:4px 8px;border:1.5px solid #e0e0e0;border-radius:6px;font-size:12px;text-align:center}
+    input[type=text]{padding:4px 8px;border:1.5px solid #e0e0e0;border-radius:6px;font-size:12px;min-width:140px}
+    input:focus{outline:none;border-color:#667eea}
+    .cookie-hint{background:#fffbe6;border-left:3px solid #ffc107;padding:10px 14px;border-radius:0 6px 6px 0;margin-bottom:14px;font-size:12px;color:#856404;line-height:1.6}
+    .data-table{width:100%;border-collapse:collapse;font-size:12px}
+    .data-table td,.data-table th{padding:7px 10px;border:1px solid #f0f0f0}
+    .data-table th{background:#f8f8f8;text-align:left;font-weight:600}
+    .toast{position:fixed;bottom:24px;right:24px;background:#333;color:#fff;padding:12px 22px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .3s;z-index:999}
+    .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="header"><h1>emotion-scout<span>采集配置</span></h1><div class="stats"><div class="stat">采集<span class="val">{{ stats.raw_total }}</span></div><div class="stat">候选<span class="val">{{ stats.candidates_total }}</span></div><div class="stat">待审<span class="val">{{ stats.pending_count|default(0) }}</span></div><div class="stat">收录<span class="val">{{ stats.curated_total }}</span></div></div></div>
+<div class="nav"><a href="/" class="{{ 'active' if tab == 'pending' else '' }}">待审列表</a><a href="/curated" class="{{ 'active' if tab == 'curated' else '' }}">已收录</a><a href="/settings" class="active">采集配置</a><a href="/process" class="{{ 'active' if tab == 'process' else '' }} accent">分析进程</a></div>
+<div class="container">
+<div class="section">
+  <h2>Cookie 管理</h2>
+  <div class="cookie-hint"><strong>自动获取：</strong>点击「获取」自动打开浏览器登录页，手动登录后系统自动检测并保存</div>
+  {% for platform in ['weibo','zhihu','bilibili'] %}
+  <div class="form-group">
+    <label>{{ platform }}</label>
+    <div class="cookie-row">
+      <textarea class="cookie" id="cookie_{{ platform }}" placeholder="粘贴 Cookie 或点击「获取」自动填充">{{ cookies.get(platform, '') }}</textarea>
+      <button class="btn btn-primary btn-sm" onclick="acquireCookie('{{ platform }}')">获取</button>
+      <button class="btn btn-outline btn-sm" onclick="saveCookie('{{ platform }}')">保存</button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% for platform, cfg in platforms.items() %}
+<div class="section">
+  <h2>{{ {'weibo':'微博','zhihu':'知乎','bilibili':'B站','hupu':'虎扑','cctv_news':'央视网新闻','cctv_people':'央视网人物'}[platform] }} 采集入口</h2>
+  {% for entry_name, entry_cfg in cfg.items() %}
+  <div class="entry-row">
+    <label class="toggle"><input type="checkbox" {{ 'checked' if entry_cfg.get('enabled', True) else '' }} onchange="saveEntryBtn('{{ platform }}', '{{ entry_name }}')"><span class="slider"></span></label>
+    <span class="entry-label">{{ entry_name }}<span class="desc">{{ entry_cfg.get('desc', '') }}</span></span>
+    <span style="color:#aaa;">上限</span><input type="number" id="qty_{{ platform }}_{{ entry_name }}" value="{{ entry_cfg.get('max_items', 10) }}" min="1" max="100">
+    <span style="color:#aaa;">关键字</span><input type="text" id="kw_{{ platform }}_{{ entry_name }}" value="{{ (entry_cfg.get('keywords') or entry_cfg.get('topics') or entry_cfg.get('templates') or entry_cfg.get('topic_ids') or entry_cfg.get('tags') or entry_cfg.get('creator_ids') or entry_cfg.get('filter_keywords') or [])|join(',') }}" style="min-width:180px;">
+    <span style="color:#aaa;">最小字数</span><input type="number" id="ml_{{ platform }}_{{ entry_name }}" value="{{ entry_cfg.get('min_text_length', entry_cfg.get('min_title_length', 20)) }}" min="0" max="500">
+    <button class="btn btn-outline btn-sm" onclick="saveEntryBtn('{{ platform }}', '{{ entry_name }}')">保存</button>
+  </div>
+  {% endfor %}
+</div>
+{% endfor %}
+<div class="section">
+  <h2>数据存储</h2>
+  <div style="display:flex;gap:24px;font-size:12px;color:#555;">
+    <div style="flex:1;">
+      <p style="margin-bottom:10px;">数据库文件：<code style="background:#f0f0f0;padding:2px 8px;border-radius:4px;">emotion_scout.db</code></p>
+      <table class="data-table">
+        <tr><th>表</th><th>说明</th></tr>
+        <tr><td>raw_content</td><td>原始采集数据</td></tr>
+        <tr><td>candidates</td><td>AI 评分候选</td></tr>
+        <tr><td>curated</td><td>已收录素材</td></tr>
+        <tr><td>settings</td><td>运行时配置</td></tr>
+      </table>
+    </div>
+    <div style="flex:1;background:#f8f8f8;border-radius:8px;padding:14px;">
+      <p style="font-weight:600;margin-bottom:6px;">导出方式</p>
+      <p style="line-height:1.8;">1.「已收录」页面导出 Markdown<br>2. <code style="background:#e8e8e8;padding:2px 6px;border-radius:4px;">python export.py output.md</code></p>
+    </div>
+  </div>
+</div>
+
+</div>
+<div class="toast" id="toast"></div>
+{% raw %}<script>
+let acquiring={};
+async function acquireCookie(p){
+  if(acquiring[p])return;acquiring[p]=true;
+  showToast('正在打开 '+p+' 登录页...');
+  try{
+    const fd=new FormData();fd.append('platform',p);
+    const r=await fetch('/api/settings/cookie/acquire',{method:'POST',body:fd});
+    const d=await r.json();
+    if(d.ok){document.getElementById('cookie_'+p).value=d.cookie_preview;showToast(p+' Cookie 已获取！点击保存确认')}
+    else{showToast('获取失败: '+(d.error||'未知错误'))}
+  }catch(e){showToast('获取失败: '+e.message)}
+  acquiring[p]=false;
+}
+async function saveCookie(p){
+  const v=document.getElementById('cookie_'+p).value;
+  const fd=new FormData();fd.append('platform',p);fd.append('cookie',v);
+  await fetch('/api/settings/cookie',{method:'POST',body:fd});
+  showToast('Cookie 已保存');
+}
+async function saveEntryBtn(p,e){
+  const en=document.querySelector('input[onchange*="'+e+'"]') ? document.querySelector('input[onchange*="'+e+'"]').checked : true;
+  const mx=document.getElementById('qty_'+p+'_'+e).value;
+  const kw=document.getElementById('kw_'+p+'_'+e).value;
+  const ml=document.getElementById('ml_'+p+'_'+e).value;
+  const fd=new FormData();
+  fd.append('platform',p);fd.append('entry',e);fd.append('enabled',en?'true':'false');
+  fd.append('max_items',mx);fd.append('keywords',kw);fd.append('min_text_length',ml);
+  await fetch('/api/settings/entry',{method:'POST',body:fd});
+  showToast(e+' 已更新');
+}
+function showToast(m){const t=document.getElementById('toast');t.textContent=m;t.className='toast show';setTimeout(function(){t.className='toast'},2500)}
+
+</script>{% endraw %}
+</body>
+</html>
