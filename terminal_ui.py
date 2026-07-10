@@ -79,7 +79,7 @@ class TerminalUI:
         _safe_print()
 
     def collection_start(self, platform, entries):
-        name={"weibo":"Weibo","zhihu":"Zhihu","bilibili":"Bilibili","hupu":"Hupu","cctv_news":"CCTV_News","cctv_people":"CCTV_People"}.get(platform,platform)
+        name={"weibo":"Weibo","zhihu":"Zhihu","bilibili":"Bilibili","hupu":"Hupu","cctv_news":"CCTV_News","cctv_people":"CCTV_People","douyin":"Douyin"}.get(platform,platform)
         _safe_print()
         _safe_print(f"  [{platform.upper()}] {Ansi.BOLD}{name}{Ansi.RST} collecting...")
         _safe_print(f"  {Ansi.DIM}|- entries: {', '.join(entries)}{Ansi.RST}")
@@ -112,7 +112,7 @@ class TerminalUI:
         _safe_print(f"  {Ansi.GRAY}|- {entry_name}: 0{t}{Ansi.RST}")
 
     def collection_done(self, platform, total_collected, total_new):
-        name={"weibo":"Weibo","zhihu":"Zhihu","bilibili":"Bilibili","hupu":"Hupu","cctv_news":"CCTV_News","cctv_people":"CCTV_People"}.get(platform,platform)
+        name={"weibo":"Weibo","zhihu":"Zhihu","bilibili":"Bilibili","hupu":"Hupu","cctv_news":"CCTV_News","cctv_people":"CCTV_People","douyin":"Douyin"}.get(platform,platform)
         s=f"  '- [OK] {name}: {total_collected}"
         if total_new: s+=f" (+{Ansi.BOLD}{total_new}{Ansi.RST} new)"
         _safe_print(f"  |");_safe_print(s);_safe_print()

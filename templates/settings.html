@@ -74,7 +74,7 @@
 <div class="section">
   <h2>Cookie 管理</h2>
   <div class="cookie-hint"><strong>自动获取：</strong>点击「获取」自动打开浏览器登录页，手动登录后系统自动检测并保存</div>
-  {% for platform in ['weibo','zhihu','bilibili'] %}
+  {% for platform in ['weibo','zhihu','bilibili','douyin','xhs'] %}
   <div class="form-group">
     <label>{{ platform }}</label>
     <div class="cookie-row">
@@ -87,7 +87,7 @@
 </div>
 {% for platform, cfg in platforms.items() %}
 <div class="section">
-  <h2>{{ {'weibo':'微博','zhihu':'知乎','bilibili':'B站','hupu':'虎扑','cctv_news':'央视网新闻','cctv_people':'央视网人物'}[platform] }} 采集入口</h2>
+  <h2>{{ {'weibo':'微博','zhihu':'知乎','bilibili':'B站','hupu':'虎扑','cctv_news':'央视网新闻','cctv_people':'央视网人物','douyin':'抖音','xhs':'小红书'}[platform] }} 采集入口</h2>
   {% for entry_name, entry_cfg in cfg.items() %}
   <div class="entry-row">
     <label class="toggle"><input type="checkbox" {{ 'checked' if entry_cfg.get('enabled', True) else '' }} onchange="saveEntryBtn('{{ platform }}', '{{ entry_name }}')"><span class="slider"></span></label>

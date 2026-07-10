@@ -7,3 +7,5 @@ venv/
 *.db
 config_tmp.py
 .env
+
+browser_data/

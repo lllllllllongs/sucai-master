@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """FastAPI Web -- review + settings + cookie acquire + live process"""
 
 from fastapi import FastAPI, Request, Form, HTTPException
@@ -12,11 +12,13 @@ import config, db, settings_bridge, log_stream
 from scheduler import start_scheduler, run_once
 
 logger = logging.getLogger("web")
-VALID_PLATFORMS = {"weibo", "zhihu", "bilibili", "hupu", "cctv_news", "cctv_people", "all"}
+VALID_PLATFORMS = {"weibo", "zhihu", "bilibili", "hupu", "cctv_news", "cctv_people", "douyin", "xhs", "all"}
 PLATFORM_LOGIN_URLS = {
     "weibo": "https://m.weibo.cn",
     "zhihu": "https://www.zhihu.com/signin",
-    "bilibili": "https://www.bilibili.com"
+    "bilibili": "https://www.bilibili.com",
+    "douyin": "https://www.douyin.com",
+    "xhs": "https://www.xiaohongshu.com"
 }
 jinja_env = Environment(loader=FileSystemLoader(str(Path(__file__).parent / "templates")))
 
@@ -58,7 +60,7 @@ async def curated_list(request: Request):
 async def settings_page(request: Request):
     stats = await db.get_stats(); stats["pending_count"] = await db.get_pending_count()
     cookies = await settings_bridge.get_all_cookies()
-    pcfg = {p: await settings_bridge.get_platform_config(p) for p in ["weibo","zhihu","bilibili","hupu","cctv_news","cctv_people"]}
+    pcfg = {p: await settings_bridge.get_platform_config(p) for p in ["weibo","zhihu","bilibili","hupu","cctv_news","cctv_people","douyin","xhs"]}
     return HTMLResponse(jinja_env.get_template("settings.html").render(stats=stats, cookies=cookies, platforms=pcfg, tab="settings"))
 
 @app.get("/process", response_class=HTMLResponse)
@@ -157,7 +159,13 @@ async def api_acquire_cookie(platform: str = Form(...)):
     try:
         async with async_playwright() as p:
             try:
-                browser = await p.chromium.launch(headless=False, args=["--disable-blink-features=AutomationControlled"])
+                browser = await p.chromium.launch(
+                    headless=False,
+                    args=[
+                        "--disable-blink-features=AutomationControlled",
+                        "--disable-features=IsolateOrigins,site-per-process",
+                    ]
+                )
             except Exception as e:
                 raise RuntimeError(f"浏览器启动失败: {e}。python -m playwright install chromium")
 
@@ -166,6 +174,19 @@ async def api_acquire_cookie(platform: str = Form(...)):
                 user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"
             )
             page = await ctx.new_page()
+            # Hide automation traces from XHS detection
+            await page.add_init_script("""
+                Object.defineProperty(navigator, 'webdriver', { get: () => false });
+                window.chrome = { runtime: {} };
+                const originalQuery = window.navigator.permissions.query;
+                window.navigator.permissions.query = (parameters) => (
+                    parameters.name === 'notifications' ?
+                    Promise.resolve({ state: Notification.permission }) :
+                    originalQuery(parameters)
+                );
+                Object.defineProperty(navigator, 'plugins', { get: () => [1,2,3,4,5] });
+                Object.defineProperty(navigator, 'languages', { get: () => ['zh-CN','zh','en'] });
+            """)
 
             try:
                 await page.goto(login_url, timeout=30000, wait_until="domcontentloaded")
@@ -208,6 +229,19 @@ async def api_acquire_cookie(platform: str = Form(...)):
         return {"ok": False, "error": f"失败: {str(e)[:180]}"}
 
 
+def _safe_close_ctx(ctx):
+    if ctx is None: return
+    try:
+        import asyncio as _a
+        try: loop = _a.get_running_loop()
+        except RuntimeError: return
+        _a.ensure_future(_async_safe_close_ctx(ctx))
+    except Exception: pass
+
+async def _async_safe_close_ctx(ctx):
+    try: await ctx.close()
+    except Exception: pass
+
 def _safe_close(browser):
     if browser is None: return
     try:
@@ -247,9 +281,63 @@ async def _check_login(page, platform: str) -> bool:
                 if r: return True
             except Exception: pass
             return False
+        elif platform == "douyin":
+            try:
+                r = await page.evaluate("() => window.localStorage.getItem('HasUserLogin') === '1'")
+                if r: return True
+            except Exception: pass
+            try:
+                cookies = await page.context.cookies()
+                for c in cookies:
+                    if c.get("name") == "LOGIN_STATUS" and c.get("value") == "1":
+                        return True
+            except Exception: pass
+            url = page.url
+            if "login" not in url.lower():
+                return True
+            return False
+        elif platform == "xhs":
+            # DOM-based detection: check page elements visible only after login
+            url = page.url
+            if "login" in url.lower():
+                return False
+            warmup = getattr(_check_login, "xhs_warmup", 0)
+            # Entry log every 5 iterations
+            if warmup == 0 or warmup % 5 == 0:
+                print(f"[XHS] polling warmup={warmup} url={url[:80]}", flush=True)
+            warmup += 1
+            _check_login.xhs_warmup = warmup
+            if warmup < 15:
+                return False
+            try:
+                # Check if logged-in user elements exist on the page
+                logged_in = await page.evaluate("""() => {
+                    try {
+                        const body = document.body ? document.body.innerText : '';
+                        // "创作中心" only appears in sidebar when logged in
+                        if (body.includes('创作中心')) return true;
+                        // Check for user profile/avatar links
+                        const allLinks = document.querySelectorAll('a');
+                        for (const a of allLinks) {
+                            const href = a.getAttribute('href') || '';
+                            if (href.includes('/user/profile/')) return true;
+                        }
+                        // Check for "消息"/"通知" with no "登录/注册" button
+                        if ((body.includes('消息') || body.includes('通知')) && !body.includes('登录/注册')) return true;
+                        // Check localStorage
+                        const ls = window.localStorage;
+                        if (ls.getItem('user_id') || ls.getItem('userId') || ls.getItem('xhs_user_id')) return true;
+                    } catch(e) {}
+                    return false;
+                }""")
+                print(f"[XHS] warmup={warmup} url={url[:60]} detected={logged_in}", flush=True)
+                if logged_in:
+                    return True
+            except Exception as e:
+                print(f"[XHS] detect error: {e}", flush=True)
+            return False
     except Exception: pass
     return False
-
 
 if __name__ == "__main__":
     uvicorn.run(app, host="127.0.0.1", port=8765)

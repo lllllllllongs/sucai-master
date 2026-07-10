@@ -15,6 +15,9 @@ from collectors.bilibili import BilibiliCollector
 from collectors.hupu import HupuCollector
 from collectors.cctv_news import CctvNewsCollector
 from collectors.cctv_people import CctvPeopleCollector
+from collectors.douyin import DouyinCollector
+from collectors.xiaohongshu import XiaohongshuCollector
+from collectors.douyin_sign import get_web_id as dy_get_web_id
 from terminal_ui import ui
 
 logging.basicConfig(level=logging.WARNING)  # suppress httpx/etc noise
@@ -23,14 +26,15 @@ logger = logging.getLogger("scheduler")
 scheduler = AsyncIOScheduler()
 analyzer = EmotionAnalyzer()
 
-PLATFORM_NAMES = {"weibo": "微博", "zhihu": "知乎", "bilibili": "B站", "hupu": "虎扑", "cctv_news": "央视网新闻", "cctv_people": "央视网人物"}
-PLATFORM_EMOJI = {"weibo": "🔴", "zhihu": "🔵", "bilibili": "🟣", "hupu": "🟠", "cctv_news": "🟢", "cctv_people": "🟡"}
+PLATFORM_NAMES = {"weibo": "微博", "zhihu": "知乎", "bilibili": "B站", "hupu": "虎扑", "cctv_news": "央视网新闻", "cctv_people": "央视网人物", "douyin": "抖音", "xhs": "小红书"}
+PLATFORM_EMOJI = {"weibo": "🔴", "zhihu": "🔵", "bilibili": "🟣", "hupu": "🟠", "cctv_news": "🟢", "cctv_people": "🟡", "douyin": "🎵", "xhs": "📕"}
 
 
 async def _safe_collect(platform: str, collector_fn):
     try:
         await collector_fn()
     except Exception:
+        import traceback; traceback.print_exc()
         logger.exception(f"[{platform}] Collection failed")
 
 
@@ -131,12 +135,44 @@ async def cctv_people_collect():
             count += 1
 
     ui.entry_done("cctv_people", "?????", len(items), count)
-    ui.collection_done("cctv_people", len(items), count)
+
+async def douyin_collect():
+    entries = await _get_enabled_entries("douyin")
+    ui.collection_start("douyin", entries)
+
+    collector = DouyinCollector(cookie=await settings_bridge.get_cookie("douyin"))
+    items = await collector.collect()
+    count = 0
+    for item in items:
+        rid = await db.insert_raw(item)
+        if rid:
+            count += 1
+
+    ui.collection_done("douyin", len(items), count)
+    await analyze_pending()
+
+
+async def xhs_collect():
+    entries = await _get_enabled_entries("xhs")
+    ui.collection_start("xhs", entries)
+
+    collector = XiaohongshuCollector(cookie=await settings_bridge.get_cookie("xhs"))
+    items = await collector.collect()
+    count = 0
+    for item in items:
+        rid = await db.insert_raw(item)
+        if rid:
+            count += 1
+
+    ui.collection_done("xhs", len(items), count)
+    await analyze_pending()
+
 
 
 # === 分析任务 ===
 
 async def analyze_pending():
+    print("[ANALYZE-DEBUG] analyze_pending() called", flush=True)
     """从 raw_content 中取待分析的数据，调用 LLM 评分后写入 candidates"""
     try:
         items = await db.get_pending_raw(limit=999999)
@@ -169,6 +205,7 @@ async def analyze_pending():
 
         ui.analysis_done(kept, fringe, discarded)
     except Exception:
+        import traceback; traceback.print_exc()
         logger.exception("[Analyze] Analysis failed")
 
 
@@ -198,12 +235,20 @@ def start_scheduler():
         "interval", minutes=config.SCHEDULE_CCTV_PEOPLE, id="cctv_people"
     )
     scheduler.add_job(
+        lambda: asyncio.create_task(_safe_collect("douyin", douyin_collect)),
+        "interval", minutes=config.SCHEDULE_DOUYIN, id="douyin"
+    )
+    scheduler.add_job(
+        lambda: asyncio.create_task(_safe_collect("xhs", xhs_collect)),
+        "interval", minutes=getattr(config, "SCHEDULE_XHS", 30), id="xhs"
+    )
+    scheduler.add_job(
         lambda: asyncio.create_task(analyze_pending()),
         "interval", minutes=config.SCHEDULE_ANALYZE, id="analyze"
     )
 
     scheduler.start()
-    ui.ok("调度器已启动（微博30min / 知乎2h / B站2h / 虎扑2h / 央视新闻30min / 央视人物2h / 分析5min）")
+    ui.ok("调度器已启动（微博30min / 知乎2h / B站2h / 虎扑2h / 央视新闻30min / 央视人物2h / 抖音30min / 小红书30min / 分析5min）")
 
 
 async def initial_collect():
@@ -217,6 +262,7 @@ async def initial_collect():
         _safe_collect("hupu", hupu_collect),
         _safe_collect("cctv_news", cctv_news_collect),
         _safe_collect("cctv_people", cctv_people_collect),
+        _safe_collect("xhs", xhs_collect),
         return_exceptions=True,
     )
     await analyze_pending()
@@ -231,6 +277,8 @@ async def run_once(platform: str = None):
         "hupu": hupu_collect,
         "cctv_news": cctv_news_collect,
         "cctv_people": cctv_people_collect,
+        "douyin": douyin_collect,
+        "xhs": xhs_collect,
     }
     if platform and platform in collectors:
         await _safe_collect(platform, collectors[platform])

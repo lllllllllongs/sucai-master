@@ -25,7 +25,7 @@ async def set_cookie(platform: str, cookie: str):
 async def get_all_cookies() -> dict:
     """返回 {weibo: xxx, zhihu: xxx, bilibili: xxx}"""
     result = {}
-    for p in ["weibo", "zhihu", "bilibili"]:
+    for p in ["weibo", "zhihu", "bilibili", "douyin", "xhs"]:
         result[p] = await get_cookie(p)
     return result
 
@@ -41,6 +41,8 @@ PLATFORM_ENTRY_DEFAULTS = {
     "hupu": config.HUPU_CONFIG,
     "cctv_news": config.CCTV_NEWS_CONFIG,
     "cctv_people": config.CCTV_PEOPLE_CONFIG,
+    "douyin": config.DOUYIN_CONFIG,
+    "xhs": config.XHS_CONFIG,
 }
 
 async def get_platform_config(platform: str) -> dict:

@@ -21,12 +21,14 @@ SCHEDULE_BILIBILI = 120
 SCHEDULE_HUPU = 120
 SCHEDULE_CCTV_NEWS = 30
 SCHEDULE_CCTV_PEOPLE = 120
+SCHEDULE_DOUYIN = 30
 SCHEDULE_ANALYZE = 5
 
 # === Cookie ===
 WEIBO_COOKIE = ""
 ZHIHU_COOKIE = ""
 BILIBILI_COOKIE = ""
+DOUYIN_COOKIE = ""
 
 # ============================================================
 #  平台采集配置 — 每个入口独立配额 + 独立条件
@@ -178,5 +180,69 @@ CCTV_PEOPLE_CONFIG = {
         ],
         "min_text_length": 20,
         "desc": "JSONP分页获取人物报道，本地匹配关键词",
+    },
+}
+DOUYIN_CONFIG = {
+    # 入口1: 关键词搜索
+    "search": {
+        "enabled": True,
+        "max_items": 20,
+        "keywords": [
+            "感动", "励志", "真实故事", "逆袭", "人生",
+        ],
+        "min_text_length": 10,
+        "desc": "抖音关键词搜索视频",
+    },
+    # 入口2: 指定视频（支持链接/短链/纯ID）
+    "detail": {
+        "enabled": False,
+        "max_items": 10,
+        "video_ids": [
+            # 填写抖音视频链接或纯ID
+        ],
+        "desc": "指定视频链接/短链/ID抓取详情",
+    },
+    # 入口3: 创作者监控（需Cookie）
+    "creator": {
+        "enabled": False,
+        "max_items": 10,
+        "creator_ids": [
+            # 填写创作者主页链接或sec_user_id
+        ],
+        "desc": "指定创作者最新视频",
+    },
+}
+
+# === 小红书 ===
+XHS_COOKIE = ""
+
+XHS_CONFIG = {
+    # 入口1: 关键词搜索
+    "search": {
+        "enabled": True,
+        "max_items": 20,
+        "keywords": [
+            "感动", "励志", "真实故事", "温暖",
+        ],
+        "min_text_length": 10,
+        "desc": "小红书关键词搜索笔记",
+    },
+    # 入口2: 指定笔记（需完整链接）
+    "detail": {
+        "enabled": False,
+        "max_items": 10,
+        "note_urls": [
+            # 填写小红书笔记链接
+        ],
+        "desc": "指定笔记链接抓取详情",
+    },
+    # 入口3: 创作者监控（需Cookie）
+    "creator": {
+        "enabled": False,
+        "max_items": 10,
+        "creator_urls": [
+            # 填写创作者主页链接
+        ],
+        "desc": "指定创作者最新笔记",
     },
 }
